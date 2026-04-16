@@ -1,0 +1,1 @@
+python generate_rofi_pattern.py --hgrid-filename=/gpfsm/dnb10/projects/p23/bzhao/datm-hi41/scratch/INPUT/ocean_hgrid.nc --output-filename=/gpfsm/dnb34/bzhao/ObservationData/Mankoff/calving_remap.nc --static-file=/gpfsm/dnb10/projects/p23/bzhao/datm-hi41/scratch/INPUT/ocean_static.nc

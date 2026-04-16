@@ -59,29 +59,29 @@ ATTRS = [
 ]
 
 
-def move_runoff_on_land(grid_mask, mask, forcing_regrid_glob):
+def move_runoff_on_land(grid_mask, mask, forcing_regrid_glob, area):
     """
     For a provided grid, land mask, and DataArray, move any data which is on land
     into ocean, usign a nearest neighbour algorithm
     """
 
-    grid_dest["mask"] = xr.DataArray(mask, dims=["ny", "nx"])
+    grid_mask["mask"] = xr.DataArray(mask, dims=["ny", "nx"])
 
-    nx = len(grid_dest.nx)
-    ny = len(grid_dest.ny)
+    nx = len(grid_mask.nx)
+    ny = len(grid_mask.ny)
 
     # convert destination grid into 1d (lat, lon)
     # source cells are all grid cells, target cells are ocean cells only
-    grid_dest["i"] = xr.DataArray(
+    grid_mask["i"] = xr.DataArray(
         np.arange(0, ny * nx).reshape(ny, nx), dims=["ny", "nx"]
     )
-    grid_stacked = grid_dest[["lat", "lon", "i"]].stack(points=["ny", "nx"])
+    grid_stacked = grid_mask[["lat", "lon", "i"]].stack(points=["ny", "nx"])
     source_index = grid_stacked.i.values
     source_cells = list(zip(grid_stacked["lat"].values, grid_stacked["lon"].values))
     source_cells_rad = np.deg2rad(source_cells)
 
     mask_stacked = grid_stacked.where(
-        grid_dest["mask"].stack(points=["ny", "nx"]), drop=True
+        grid_mask["mask"].stack(points=["ny", "nx"]), drop=True
     )
     target_cells = list(zip(mask_stacked["lat"].values, mask_stacked["lon"].values))
     target_index = mask_stacked["i"].values
@@ -94,7 +94,7 @@ def move_runoff_on_land(grid_mask, mask, forcing_regrid_glob):
     new_index = mask_stacked.i.values[ii[:, 0]].astype(np.int64)
 
     # adjustment for fraction of old_area/new_area, use esmf grid areas for consistency with CMEPS
-    area = cell_area(grid_dest)
+    #area = cell_area(grid_mask)
     area_1d = area.values.flatten()
     area_frac = area_1d / area_1d[new_index]
 
@@ -179,14 +179,24 @@ def main():
     mask = mom6_mask_detection_static(topo)
 
     # After doing the regridding, map any runoff on land cells into the ocean
-    weights_da = move_runoff_on_land(regrid.grid_dest, mask, forcing_regrid_glob)
+    weights_da = move_runoff_on_land(regrid.grid_dest, mask, forcing_regrid_glob, topo['areacello'])
+    #print(forcing_regrid_glob)
+    #print(weights_da)
 
     weights_ds = weights_da.to_dataset(name="pattern_Forr_rofi")
-    weights_ds["lat"] = forcing_regrid_glob["lat"]
-    weights_ds["lon"] = forcing_regrid_glob["lon"]
+    #weights_ds = weights_ds.set_coords("lon")
+    #weights_ds = weights_ds.set_coords("lat")
+    #weights_ds = weights_ds.set_coords("time")
+    #weights_ds = weights_ds.set_coords("spatial_ref")
+
+    #weights_ds["lat"] = forcing_regrid_glob["lat"]
+    #weights_ds["lon"] = forcing_regrid_glob["lon"]
+    weights_ds = weights_ds.assign_coords(lat=forcing_regrid_glob["lat"])
+    weights_ds = weights_ds.assign_coords(lon=forcing_regrid_glob["lon"])
 
     # Set calendar
-    weights_ds["time"] = DAY_IN_MONTH
+    #weights_ds["time"] = DAY_IN_MONTH
+    weights_ds =  weights_ds.assign_coords(time=DAY_IN_MONTH)
     weights_ds.time.attrs = {
         "standard_name": "time",
         "calendar": "proleptic_gregorian",
