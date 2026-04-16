@@ -42,13 +42,14 @@ sys.path.append(str(path_root))
 from regrid_common import Regrid_Common
 from scripts_common import get_provenance_metadata, md5sum
 from mesh_generation.generate_mesh import mom6_mask_detection
+from mesh_generation.generate_mesh import mom6_mask_detection_static
 
 # in a climatology, with 365 day calendar, whats the day of the middle of each month
 DAY_IN_MONTH = [15.5, 45, 74.5, 105, 135.5, 166, 196.5, 227.5, 258, 288.5, 319, 349.5]
 
 # source data to regrid
-AQ_MELT_PATTERN = "/g/data/av17/access-nri/OM3/Mankoff_2025_V9/AQ_iceberg_melt.nc"
-GL_MELT_PATTERN = "/g/data/av17/access-nri/OM3/Mankoff_2025_V9/GL_iceberg_melt.nc"
+AQ_MELT_PATTERN = "/discover/nobackup/bzhao/ObservationData/Mankoff/AQ_iceberg_melt.nc"
+GL_MELT_PATTERN = "/discover/nobackup/bzhao/ObservationData/Mankoff/GL_iceberg_melt.nc"
 
 # attributes to copy from source data
 ATTRS = [
@@ -126,8 +127,15 @@ def main():
     regrid_aq.parser.add_argument(
         "--topog-file",
         type=str,
-        required=True,
+        required=False,
         help="Path to the model topography file, which is used to generate the model mask.",
+    )
+
+    regrid_aq.parser.add_argument(
+        "--static-file",
+        type=str,
+        required=False,
+        help="Path to the model ocean_static file, which is used to generate the model mask.",
     )
 
     regrid_aq.parse_cli()
@@ -165,8 +173,10 @@ def main():
     forcing_regrid_glob = regrid_aq.forcing_regrid + regrid_gl.forcing_regrid
 
     # find the ocean mask using the bathymetry
-    topo = xr.open_dataset(regrid.args.topog_file)
-    mask = mom6_mask_detection(topo)
+    #topo = xr.open_dataset(regrid.args.topog_file)
+    #mask = mom6_mask_detection(topo)
+    topo = xr.open_dataset(regrid.args.static_file)
+    mask = mom6_mask_detection_static(topo)
 
     # After doing the regridding, map any runoff on land cells into the ocean
     weights_da = move_runoff_on_land(regrid.grid_dest, mask, forcing_regrid_glob)
@@ -187,7 +197,8 @@ def main():
     this_file = os.path.normpath(__file__)
 
     runcmd = (
-        f"python3 {os.path.basename(this_file)} --topog-file={regrid.args.topog_file} "
+        #f"python3 {os.path.basename(this_file)} --topog-file={regrid.args.topog_file} "
+        f"python3 {os.path.basename(this_file)} --topog-file={regrid.args.static_file} "
         f"{regrid.runcmd_args}"
     )
 
@@ -196,7 +207,8 @@ def main():
         f"{AQ_MELT_PATTERN} (md5 hash: {md5sum(AQ_MELT_PATTERN)})",
         f"{GL_MELT_PATTERN} (md5 hash: {md5sum(GL_MELT_PATTERN)})",
         f"{regrid.hgrid_filename} (md5 hash: {md5sum(regrid.hgrid_filename)})",
-        f"{regrid.args.topog_file} (md5 hash: {md5sum(regrid.args.topog_file)})",
+        #f"{regrid.args.topog_file} (md5 hash: {md5sum(regrid.args.topog_file)})",
+        f"{regrid.args.topog_file} (md5 hash: {md5sum(regrid.args.static_file)})",
     ]
     if regrid.mask_filename:
         file_hashes.append(

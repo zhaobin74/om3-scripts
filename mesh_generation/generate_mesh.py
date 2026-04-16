@@ -48,6 +48,24 @@ from scripts_common import get_provenance_metadata, md5sum
 EARTH_R = 6.37122e6
 
 
+def mom6_mask_detection_static(ds):
+    """
+    Detect and generate an ocean mask (1 = wet, 0 = land) from a topog.nc.
+    https://github.com/ACCESS-NRI/MOM6/blob/569ba3126835bfcdea5e39c46eeae01938f5413c/src/initialization/MOM_grid_initialize.F90#L1180
+    """
+
+    if "wet" not in ds:
+        raise ValueError("Cannot detect topog: dataset lacks 'depth' variable!")
+
+    wet = ds["wet"]
+
+    # topog contains nans
+    is_wet = wet > 0.5
+
+    mask = is_wet
+
+    return mask.astype(np.int8).values
+
 def mom6_mask_detection(ds, minimum_depth=None, masking_depth=None):
     """
     Detect and generate an ocean mask (1 = wet, 0 = land) from a topog.nc.
